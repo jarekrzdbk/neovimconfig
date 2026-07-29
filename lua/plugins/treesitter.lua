@@ -5,7 +5,7 @@ return {
         config = function()
             local config = require("nvim-treesitter.configs")
             config.setup({
-                ensure_installed = {"lua", "javascript", "c", "ada", "perl"},
+                ensure_installed = {"lua", "javascript", "ada", "perl"},
                 highlight = {
                     enable = true,
                     --disable = { 'latex' },
@@ -16,8 +16,13 @@ return {
                     --        return true
                     --    end
                     --end,
+                    disable = { "c", "cpp", "ada" },
                 },
-                indent = { enable = true },
+                indent =
+                    {
+                        enable = true,
+                        disable = { "javascript", "c", "cpp", "ada" },
+                    },
             })
         end
     },

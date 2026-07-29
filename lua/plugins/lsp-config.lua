@@ -9,7 +9,7 @@ return {
         "williamboman/mason-lspconfig.nvim",
         config = function()
             require("mason-lspconfig").setup({
-                ensure_installed = { "lua_ls", "clangd" },
+                ensure_installed = { "lua_ls", "clangd", "als" },
                 highlight = { enable = true }
             })
         end
@@ -23,8 +23,13 @@ return {
             lspconfig.lua_ls.setup({
                 capabilities = capabilities
             })
+
+            local on_attach = function(client, bufnr)
+                client.server_capabilities.semanticTokensProvider = nil
+            end
             lspconfig.clangd.setup({
-                capabilities = capabilities
+                capabilities = capabilities,
+                on_attach = on_attach,
             })
 
             lspconfig.perlpls.setup({
@@ -47,6 +52,16 @@ return {
                         language = "en-GB"
                     }
                 }
+            })
+
+            lspconfig.ada_ls.setup({
+                capabilities = capabilities,
+                filetypes = { "ada" },
+                root_dir = function(fname)
+                    return vim.fs.dirname(
+                        vim.fs.find({ '.git', '*.gpr', 'alire.toml' }, { path = fname, upward = true })[1]
+                    ) or vim.fn.getcwd()
+                end,
             })
 
             lspconfig.dafny.setup({

@@ -27,6 +27,11 @@ vim.opt.fillchars = {
   eob = " ",
 }
 
+vim.cmd("filetype plugin indent on")
+vim.opt.autoindent = true
+vim.opt.smartindent = true
+vim.opt.cindent = true
+
 if vim.fn.has("nvim-0.10") == 1 then
   vim.opt.smoothscroll = true
 end
