@@ -38,7 +38,7 @@ setmetatable(M, {
 })
 
 function M.is_win()
-  return vim.loop.os_uname().sysname:find("Windows") ~= nil
+  return vim.uv.os_uname().sysname:find("Windows") ~= nil
 end
 
 ---@param plugin string
@@ -56,13 +56,6 @@ function M.on_very_lazy(fn)
   })
 end
 
-vim.api.nvim_create_autocmd("FileType", {
-    pattern = "ada",
-    callback = function()
-        vim.api.nvim_buf_del_keymap(0, "i", "<Space>aj")
-        vim.api.nvim_buf_del_keymap(0, "i", "<Space>al")
-    end,
-})
 ---@param name string
 function M.opts(name)
   local plugin = require("lazy.core.config").plugins[name]
@@ -92,8 +85,8 @@ function M.lazy_notify()
   local orig = vim.notify
   vim.notify = temp
 
-  local timer = vim.loop.new_timer()
-  local check = assert(vim.loop.new_check())
+  local timer = vim.uv.new_timer()
+  local check = assert(vim.uv.new_check())
 
   local replay = function()
     timer:stop()

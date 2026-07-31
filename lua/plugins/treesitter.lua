@@ -1,28 +1,30 @@
 return {
     {
         "nvim-treesitter/nvim-treesitter",
+        branch = "main",
+        lazy = false,
         build = ":TSUpdate",
         config = function()
-            local config = require("nvim-treesitter.configs")
-            config.setup({
-                ensure_installed = {"lua", "javascript", "ada", "perl"},
-                highlight = {
-                    enable = true,
-                    --disable = { 'latex' },
-                    --disable = function(lang, buf)
-                    --    local max_filesize = 100 * 1024 -- 100 KB
-                    --    local ok, stats = pcall(vim.loop.fs_stat, vim.api.nvim_buf_get_name(buf))
-                    --    if ok and lang == 'latex' or stats and stats.size > max_filesize then
-                    --        return true
-                    --    end
-                    --end,
-                    disable = { "c", "cpp", "ada" },
-                },
-                indent =
-                    {
-                        enable = true,
-                        disable = { "javascript", "c", "cpp", "ada" },
-                    },
+            local treesitter = require("nvim-treesitter")
+            treesitter.setup()
+
+            -- Neovim bundles C, Lua, Markdown, query, Vim, and Vimdoc.
+            -- Install the additional parsers used by this configuration.
+            treesitter.install({ "ada", "cpp", "javascript", "perl" })
+
+            local highlight_group = vim.api.nvim_create_augroup("treesitter_highlight", { clear = true })
+            vim.api.nvim_create_autocmd("FileType", {
+                group = highlight_group,
+                pattern = { "ada", "c", "cpp", "javascript", "lua", "markdown", "perl" },
+                callback = function(event)
+                    local filename = vim.api.nvim_buf_get_name(event.buf)
+                    local ok, stats = pcall(vim.uv.fs_stat, filename)
+                    if ok and stats and stats.size > 1024 * 1024 then
+                        return
+                    end
+
+                    pcall(vim.treesitter.start, event.buf)
+                end,
             })
         end
     },

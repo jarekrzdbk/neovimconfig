@@ -1,87 +1,168 @@
 return {
     {
-        "williamboman/mason.nvim",
+        "mason-org/mason-lspconfig.nvim",
+        dependencies = {
+            { "mason-org/mason.nvim" },
+            "neovim/nvim-lspconfig",
+            "hrsh7th/cmp-nvim-lsp",
+        },
         config = function()
             require("mason").setup()
-        end
-    },
-    {
-        "williamboman/mason-lspconfig.nvim",
-        config = function()
-            require("mason-lspconfig").setup({
-                ensure_installed = { "lua_ls", "clangd", "als" },
-                highlight = { enable = true }
-            })
-        end
-    },
-    {
-        "neovim/nvim-lspconfig",
-        config = function()
-            local capabilities = require('cmp_nvim_lsp').default_capabilities()
-            local lspconfig = require("lspconfig")
 
-            lspconfig.lua_ls.setup({
-                capabilities = capabilities
-            })
-
-            local on_attach = function(client, bufnr)
-                client.server_capabilities.semanticTokensProvider = nil
-            end
-            lspconfig.clangd.setup({
-                capabilities = capabilities,
-                on_attach = on_attach,
-            })
-
-            lspconfig.perlpls.setup({
-                cmd = { '/home/jaro/perl5/bin/pls' },
-                settings = {
-                    inc = { '/home/jaro/installations/lib', 'home/jaro/perl5/lib' }
+            -- Mason-lspconfig v1 calls Ada Language Server `als`, while
+            -- current nvim-lspconfig calls the client configuration `ada_ls`.
+            -- Read Mason's own mapping so this remains compatible with both.
+            local mason_servers = require("mason-lspconfig.mappings.server").lspconfig_to_package
+            local mason_ada_name = mason_servers.ada_ls and "ada_ls" or "als"
+            local mason_options = {
+                ensure_installed = {
+                    "lua_ls",
+                    "clangd",
+                    mason_ada_name,
+                    "texlab",
                 },
-                capabilities = capabilities,
+            }
+            if mason_servers.ada_ls then
+                -- mason-lspconfig v2 otherwise enables every installed server.
+                mason_options.automatic_enable = false
+            end
+            require("mason-lspconfig").setup(mason_options)
+
+            local capabilities = require("cmp_nvim_lsp").default_capabilities()
+            vim.lsp.config("*", { capabilities = capabilities })
+
+            vim.lsp.config("lua_ls", {
+                on_init = function(client)
+                    local workspace = client.workspace_folders and client.workspace_folders[1]
+                    local path = workspace and workspace.name
+                    if path
+                        and path ~= vim.fn.stdpath("config")
+                        and (vim.uv.fs_stat(path .. "/.luarc.json") or vim.uv.fs_stat(path .. "/.luarc.jsonc"))
+                    then
+                        return
+                    end
+
+                    client.config.settings.Lua = vim.tbl_deep_extend("force", client.config.settings.Lua or {}, {
+                        runtime = {
+                            version = "LuaJIT",
+                            path = { "lua/?.lua", "lua/?/init.lua" },
+                        },
+                        workspace = {
+                            checkThirdParty = false,
+                            library = { vim.env.VIMRUNTIME },
+                        },
+                    })
+                end,
+                settings = { Lua = {} },
             })
-            lspconfig.rust_analyzer.setup({
-                capabilities = capabilities,
-                on_atttach = on_attach,
+
+            vim.lsp.config("clangd", {
                 cmd = {
-                    "rustup", "run", "stable", "rust-analyzer"
-                }
+                    "clangd",
+                    "--background-index",
+                    "--clang-tidy",
+                    "--completion-style=detailed",
+                },
             })
-            lspconfig.ltex.setup({
+
+            vim.lsp.config("perlpls", {
+                cmd = { vim.fn.expand("~/perl5/bin/pls") },
                 settings = {
-                    ltex = {
-                        language = "en-GB"
-                    }
-                }
+                    perl = {
+                        inc = {
+                            vim.fn.expand("~/installations/lib"),
+                            vim.fn.expand("~/perl5/lib"),
+                            "${workspaceFolder}/lib",
+                        },
+                        perlcritic = { enabled = false },
+                        syntax = { enabled = true },
+                    },
+                },
             })
 
-            lspconfig.ada_ls.setup({
-                capabilities = capabilities,
-                filetypes = { "ada" },
-                root_dir = function(fname)
-                    return vim.fs.dirname(
-                        vim.fs.find({ '.git', '*.gpr', 'alire.toml' }, { path = fname, upward = true })[1]
-                    ) or vim.fn.getcwd()
+            -- The defaults supplied by nvim-lspconfig correctly find .gpr,
+            -- alire.toml, Makefile, and .git project roots.
+            vim.lsp.config("ada_ls", {})
+
+            vim.lsp.config("texlab", {
+                settings = {
+                    texlab = {
+                        build = {
+                            executable = "latexmk",
+                            args = { "-pdf", "-interaction=nonstopmode", "-synctex=1", "%f" },
+                            onSave = false,
+                            forwardSearchAfter = false,
+                        },
+                    },
+                },
+            })
+
+            vim.lsp.config("rust_analyzer", {
+                cmd = { "rustup", "run", "stable", "rust-analyzer" },
+            })
+
+            vim.lsp.config("dafny", {
+                cmd = {
+                    vim.fn.expand("~/projects/dafny/Scripts/dafny"),
+                    "server",
+                    "--documents:verify=onsave",
+                    "--verifier:gutterStatus=true",
+                },
+            })
+
+            vim.lsp.enable({
+                "lua_ls",
+                "clangd",
+                "perlpls",
+                "ada_ls",
+                "texlab",
+                "rust_analyzer",
+                "dafny",
+            })
+
+            local lsp_group = vim.api.nvim_create_augroup("lsp_keymaps", { clear = true })
+            vim.api.nvim_create_autocmd("LspAttach", {
+                group = lsp_group,
+                callback = function(event)
+                    local opts = { buffer = event.buf }
+                    vim.keymap.set("n", "K", vim.lsp.buf.hover, vim.tbl_extend("force", opts, {
+                        desc = "LSP hover",
+                    }))
+                    vim.keymap.set("n", "gD", vim.lsp.buf.declaration, vim.tbl_extend("force", opts, {
+                        desc = "Go to declaration",
+                    }))
+                    vim.keymap.set("n", "gd", vim.lsp.buf.definition, vim.tbl_extend("force", opts, {
+                        desc = "Go to definition",
+                    }))
+                    vim.keymap.set("n", "gi", vim.lsp.buf.implementation, vim.tbl_extend("force", opts, {
+                        desc = "Go to implementation",
+                    }))
+                    vim.keymap.set("n", "<leader>cr", vim.lsp.buf.rename, vim.tbl_extend("force", opts, {
+                        desc = "Rename symbol",
+                    }))
+                    vim.keymap.set({ "n", "v" }, "<leader>ca", vim.lsp.buf.code_action, vim.tbl_extend("force", opts, {
+                        desc = "Code action",
+                    }))
+                    vim.keymap.set("n", "<leader>cf", function()
+                        vim.lsp.buf.format({ async = true })
+                    end, vim.tbl_extend("force", opts, {
+                        desc = "Format buffer",
+                    }))
                 end,
             })
 
-            lspconfig.dafny.setup({
-                capabilities = capabilities,
-                cmd = { '/home/jaro/projects/dafny/Scripts/dafny', 'server', '--documents:verify=onsave', '--verifier:gutterStatus=true'  },
-                filetypes = { 'dfy', 'dafny' },
-                root_dir = function(fname)
-                    return vim.fs.dirname(vim.fs.find('.git', { path = fname, upward = true })[1] or vim.fn.getcwd())
-                end,
-                single_file_support = true,
+            vim.keymap.set("n", "<leader>e", vim.diagnostic.open_float, {
+                desc = "Show diagnostics in floating window",
             })
-            vim.keymap.set('n', 'K', vim.lsp.buf.hover,{})
-            vim.keymap.set('n', 'gD', vim.lsp.buf.declaration, {})
-            vim.keymap.set('n', 'gd', vim.lsp.buf.definition, {})
-            vim.keymap.set('n', 'gi', vim.lsp.buf.implementation, {})
-            vim.keymap.set({ 'n', 'v' }, '<leader>ca', vim.lsp.buf.code_action, {})
-            vim.keymap.set('n', '<leader>e', vim.diagnostic.open_float, { desc = "Show diagnostics in floating window" })
-            vim.keymap.set('n', '[d', vim.diagnostic.goto_prev, { desc = "Previous diagnostic" })
-            vim.keymap.set('n', ']d', vim.diagnostic.goto_next, { desc = "Next diagnostic" })
-            vim.keymap.set('n', '<leader>q', vim.diagnostic.setloclist, { desc = "Diagnostics list" })
+            vim.keymap.set("n", "[d", function()
+                vim.diagnostic.jump({ count = -1 })
+            end, { desc = "Previous diagnostic" })
+            vim.keymap.set("n", "]d", function()
+                vim.diagnostic.jump({ count = 1 })
+            end, { desc = "Next diagnostic" })
+            vim.keymap.set("n", "<leader>q", vim.diagnostic.setloclist, {
+                desc = "Diagnostics list",
+            })
 
             vim.diagnostic.config({
                 virtual_text = true,
@@ -93,7 +174,6 @@ return {
                     source = "always",
                 },
             })
-
-        end
-    }
+        end,
+    },
 }
