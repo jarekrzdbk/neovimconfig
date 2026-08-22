@@ -93,6 +93,9 @@ return {
                             onSave = false,
                             forwardSearchAfter = false,
                         },
+                        hover = {
+                            symbols = "image",
+                        },
                     },
                 },
             })
