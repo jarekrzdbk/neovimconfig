@@ -84,6 +84,26 @@ return {
             -- alire.toml, Makefile, and .git project roots.
             vim.lsp.config("ada_ls", {})
 
+            vim.filetype.add({
+                extension = { cif = "cif" },
+            })
+
+            vim.lsp.config("cif_ada", {
+                cmd = {
+                    "/home/jaro/projects/cif_parser/lsp/bin/cif_lsp",
+                },
+                filetypes = { "cif" },
+                root_markers = { ".git" },
+
+                -- Also attach to standalone CIF files outside Git repositories.
+                workspace_required = false,
+                init_options = {
+                    dictionaryPaths = {
+                        "/home/jaro/projects/cif_parser/externals/cod-tools/tests/inputs/cif_core.dic",
+                    },
+                },
+            })
+
             vim.lsp.config("texlab", {
                 settings = {
                     texlab = {
@@ -118,6 +138,7 @@ return {
                 "clangd",
                 "perlpls",
                 "ada_ls",
+                "cif_ada",
                 "texlab",
                 "rust_analyzer",
                 "dafny",
