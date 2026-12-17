@@ -18,6 +18,7 @@ return {
                 ensure_installed = {
                     "lua_ls",
                     "clangd",
+                    "basedpyright",
                     mason_ada_name,
                     "texlab",
                 },
@@ -27,6 +28,19 @@ return {
                 mason_options.automatic_enable = false
             end
             require("mason-lspconfig").setup(mason_options)
+
+            -- mason-lspconfig only installs language servers.
+            local registry = require("mason-registry")
+            if not registry.is_installed("debugpy") then
+                registry.refresh(vim.schedule_wrap(function()
+                    if registry.has_package("debugpy") then
+                        local debugpy = registry.get_package("debugpy")
+                        if not debugpy:is_installed() and not debugpy:is_installing() then
+                            debugpy:install()
+                        end
+                    end
+                end))
+            end
 
             local capabilities = require("cmp_nvim_lsp").default_capabilities()
             vim.lsp.config("*", { capabilities = capabilities })
@@ -62,6 +76,18 @@ return {
                     "--background-index",
                     "--clang-tidy",
                     "--completion-style=detailed",
+                },
+            })
+
+            -- Use the nearest project marker, including projects with only a virtualenv.
+            local python_roots = vim.list_extend({ ".venv", "venv" }, vim.lsp.config.basedpyright.root_markers)
+            vim.lsp.config("basedpyright", {
+                root_markers = { python_roots },
+                before_init = function(_, config)
+                    config.settings.python = { pythonPath = require("util.python").executable(config.root_dir) }
+                end,
+                settings = {
+                    basedpyright = { analysis = { typeCheckingMode = "standard" } },
                 },
             })
 
@@ -136,6 +162,7 @@ return {
             vim.lsp.enable({
                 "lua_ls",
                 "clangd",
+                "basedpyright",
                 "perlpls",
                 "ada_ls",
                 "cif_ada",

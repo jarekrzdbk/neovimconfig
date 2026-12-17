@@ -10,6 +10,16 @@ local function prompt_path(dap, prompt, default)
     return vim.fs.normalize(path)
 end
 
+local function python_launch(config)
+    -- MAVSim chapters import sibling packages from the project root.
+    local file = vim.fn.expand("%:p")
+    local root, chapter = file:match("^(.+)/launch_files/(chap%d+)%.py$")
+    if root then
+        return vim.tbl_extend("force", config, { cwd = root, module = "launch_files." .. chapter })
+    end
+    return vim.tbl_extend("force", config, { cwd = vim.fn.getcwd(), program = file })
+end
+
 return {
     "mfussenegger/nvim-dap",
     dependencies = {
@@ -51,7 +61,7 @@ return {
         vim.keymap.set("n", "<leader>dt", dap.terminate, { desc = "Terminate" })
         vim.keymap.set("n", "<leader>du", dapui.toggle, { desc = "Toggle debug UI" })
 
-        local last_args = { c = "", perl = "" }
+        local last_args = { c = "", perl = "", python = "" }
         local function prompt_args(language)
             return function()
                 local ok, input = pcall(vim.fn.input, {
@@ -67,6 +77,24 @@ return {
                 return require("dap.utils").splitstr(input)
             end
         end
+
+        dap.adapters.python = {
+            type = "executable",
+            command = "debugpy-adapter",
+        }
+
+        dap.configurations.python = {
+            setmetatable({
+                type = "python",
+                name = "Python: current file + arguments",
+                request = "launch",
+                python = function()
+                    return require("util.python").executable(vim.fn.expand("%:p:h"))
+                end,
+                args = prompt_args("python"),
+                console = "integratedTerminal",
+            }, { __call = python_launch }),
+        }
 
         dap.adapters.perl = {
             type = "executable",

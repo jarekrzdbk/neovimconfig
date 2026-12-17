@@ -8,14 +8,21 @@ return {
             local treesitter = require("nvim-treesitter")
             treesitter.setup()
 
-            -- Neovim bundles C, Lua, Markdown, query, Vim, and Vimdoc.
-            -- Install the additional parsers used by this configuration.
-            treesitter.install({ "ada", "cpp", "javascript", "perl" })
+            -- The pinned installer calls vim.list.unique before starting its jobs.
+            -- Supply it only during parser selection on Neovim 0.11.
+            local list = vim.list
+            vim.list = list or {
+                unique = function(languages)
+                    return vim.fn.uniq(vim.fn.sort(languages))
+                end,
+            }
+            treesitter.install({ "ada", "cpp", "javascript", "perl", "python" })
+            vim.list = list
 
             local highlight_group = vim.api.nvim_create_augroup("treesitter_highlight", { clear = true })
             vim.api.nvim_create_autocmd("FileType", {
                 group = highlight_group,
-                pattern = { "ada", "c", "cpp", "javascript", "lua", "markdown", "perl" },
+                pattern = { "ada", "c", "cpp", "javascript", "lua", "markdown", "perl", "python" },
                 callback = function(event)
                     local filename = vim.api.nvim_buf_get_name(event.buf)
                     local ok, stats = pcall(vim.uv.fs_stat, filename)
